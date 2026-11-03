@@ -11,7 +11,7 @@
 |---|---|---|---|---|
 | Java·Spring | Java 21, Spring Boot 3.5, JPA, Security, WebClient, Flyway | 없음 | Spring Boot 전환 불필요 | — |
 | 아키텍처 | 단일 애플리케이션. `domain/기능명` 패키지에 Controller·Service·Repository | 없음 | 새 기능도 `domain/assistant` 에 같은 방식으로 | — |
-| DB | PostgreSQL 17 (AWS RDS, 메모리 1GB급 인스턴스). Flyway, 운영은 `ddl-auto: validate` | pgvector 확장 미설치 | 확장 추가 필요 | 높음 |
+| DB | PostgreSQL 17 (AWS RDS, 메모리 1GB급 인스턴스). Flyway, 운영은 `ddl-auto: validate`. 앱 계정이 기존 테이블 owner | pgvector 0.8.2 는 설치 가능하지만 미설치. 슈퍼유저 전용(trusted 아님)이라 앱 계정(Flyway)으로는 `CREATE EXTENSION` 불가 | 관리자 계정으로 확장을 먼저 설치 | 높음 |
 | 독후감 | `reviews`: content, author_id, hidden(나만 보기), deleted_at(소프트 삭제), scheduled_at(예약 공개) | 청크·벡터 저장소 없음 | 새 테이블 추가 (기존 테이블 변경 없음) | 높음 |
 | 인증 | JWT(헤더 또는 쿠키) + 카카오·네이버·구글 OAuth2, `SecurityUtils.getCurrentUserId()` | `GET /api/reviews/**` 는 비로그인 허용 | 새 API 는 `/api/reading-assistant/**` 에 둬서 `anyRequest().authenticated()` 를 받게 함 | 높음 |
 | 외부 API | 공용 `WebClient` 하나(기본 설정), 호출마다 `.block(timeout)` | 기본 응답 버퍼 256KB — 임베딩을 묶어 받으면 넘칠 수 있음 | 임베딩 전용 클라이언트는 버퍼 상한을 따로 둠 | 중간 |
@@ -21,7 +21,7 @@
 | 테스트 | JUnit5 테스트 파일 57개. 테스트 DB 는 H2(PostgreSQL 모드), Flyway 꺼짐 | H2 는 pgvector 미지원. 독서카드·회고 AI 테스트 없음 | Testcontainers(pgvector 이미지) | 높음 |
 | 배포 | main push → Actions 테스트 → jar → GHCR 이미지 → SSM 으로 EC2 docker compose. 이전 이미지 롤백 기록 | 스테이징 서버는 평소 꺼져 있음 | 스테이징을 켜서 먼저 확인 | 중간 |
 | 로컬 개발 | `docker-compose.yml` 의 `postgres:17-alpine` | pgvector 없음 | `pgvector/pgvector:pg17` 로 교체 | 중간 |
-| 데이터 규모 | 독후감 수·길이·사용자당 개수 | **확인 필요** | 청크 크기·검색 방식 결정에 필요 | 높음 |
+| 데이터 규모 | 독후감 수십 편, 작성자 소수. 본문 길이 중앙값 약 1,200자, 상위 10% 약 1,800자, 최대 약 2,600자 | 실제 데이터만으로는 검색 품질을 평가하기 어려움 | 합성 평가 데이터 필수. 사용자당 대상이 적어 정확 검색으로 충분 | 높음 |
 
 **판단:** 현재 구조 안에 추가할 수 있다. OpenAI 호출, 작업 큐, 비용 계산, 원문 대조 검증이 이미 있어서 새로 붙일 것은 "검색" 단계다.
 
@@ -84,6 +84,10 @@ CREATE INDEX idx_review_chunks_user ON review_chunks(user_id);
 
 이 밖에 도우미 켜짐 상태, 색인 작업 큐(`review_ai_summary_jobs` 구조 재사용), 질문 기록 테이블을 둔다.
 
+`vector` 확장은 슈퍼유저 전용이라 앱 계정으로 실행되는 Flyway 가 만들 수 없다. 배포 전에 관리자 계정으로 `CREATE EXTENSION vector;` 를 한 번 실행해 두고, 마이그레이션의 `CREATE EXTENSION IF NOT EXISTS vector;` 는 이미 있으면 건너뛰는 안전장치로만 둔다(로컬·테스트 컨테이너에서는 이 줄이 확장을 만든다).
+
+**청크 크기:** 본문 대부분이 3,000자 미만이고 절반 이상이 1,500자 이하라, 1,500자 이하는 한 덩어리로 두고 그보다 긴 글만 문단 기준으로 나누는 것에서 시작한다. 최종값은 평가 세트로 정한다.
+
 `review_chunks` 는 JPA 엔티티로 만들지 않고 JdbcTemplate 로 다룬다. 테스트용 H2 가 `vector` 타입을 몰라 기존 테스트 환경과 충돌하기 때문이다.
 
 ## 4. 기존 코드 재사용
@@ -132,7 +136,7 @@ CREATE INDEX idx_review_chunks_user ON review_chunks(user_id);
 
 | 리스크 | 대응 |
 |---|---|
-| pgvector 설치 권한 부족 → 운영 배포 때 Flyway 실패로 앱 기동 실패 | 관리자 계정으로 미리 설치, `IF NOT EXISTS`, 스테이징 먼저, 이전 이미지로 롤백 |
+| pgvector 설치 권한 부족(확인됨: 앱 계정은 설치 불가) → 확장 없이 배포하면 Flyway 실패로 앱 기동 실패 | 배포 전에 관리자 계정으로 설치, `IF NOT EXISTS`, 스테이징 먼저, 이전 이미지로 롤백 |
 | H2 테스트 환경과 충돌 | JdbcTemplate 사용, 벡터 테스트는 Testcontainers 로 분리 |
 | 작은 서버 자원 | 첫 색인 때 묶음 크기·실행 간격 제한, 켠 사용자 단위로만 |
 | 비용 폭주 | 하루 한도, 길이·토큰 상한, 결과 없으면 LLM 생략 |
@@ -141,8 +145,15 @@ CREATE INDEX idx_review_chunks_user ON review_chunks(user_id);
 | CI 시간 증가 | 컨테이너 테스트 최소화, 실행 시간 기록 |
 | main push 가 곧 운영 배포 | 기능 스위치 기본 꺼짐 |
 
-## 9. 확인 필요
+## 9. 확인 결과와 남은 확인
 
-- 운영 DB 에서 `vector` 확장 사용 가능 여부(`pg_available_extension_versions`)와 앱 계정의 확장 생성 권한·테이블 owner
-- 독후감 수, 본문 길이 분포, 사용자당 독후감 수 (읽기 전용 집계)
+읽기 전용 점검(2026-11-03)으로 확인한 것:
+
+- `vector` 0.8.2 설치 가능(RDS 허용 목록 제한 없음), 아직 미설치. 슈퍼유저 전용이라 앱 계정은 설치할 수 없다.
+- 앱 계정은 `public` 스키마에 테이블을 만들 수 있고 기존 테이블의 owner 다 — 새 테이블·외래키 마이그레이션은 가능하다.
+- 독후감 규모와 길이 분포는 1장 표에 반영했다.
+
+남은 확인:
+
+- 스테이징 DB 가 운영과 같은 인스턴스인지, 확장 설치를 어디에 먼저 할지
 - 임베딩·답변 모델명과 토큰 단가 (적용 시 공식 문서로 확인해 설정값에 넣는다)
