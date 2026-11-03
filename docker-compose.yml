@@ -4,7 +4,10 @@
 
 services:
   db:
-    image: postgres:17-alpine
+    # AI 독서 도우미(벡터 검색)에 pgvector 확장이 필요해 pgvector 이미지를 쓴다.
+    # 예전 postgres:17-alpine 데이터는 정렬 규칙(libc)이 달라 새 볼륨(postgres_data_pgvector)으로 시작한다.
+    # 예전 볼륨(postgres_data)은 지우지 않으므로 필요하면 덤프해서 옮긴다.
+    image: pgvector/pgvector:pg17
     container_name: chaekdojang-db
     environment:
       POSTGRES_DB: chaekdojang
@@ -13,7 +16,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data_pgvector:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d chaekdojang"]
       interval: 10s
@@ -62,4 +65,4 @@ services:
         condition: service_healthy
 
 volumes:
-  postgres_data:
+  postgres_data_pgvector:

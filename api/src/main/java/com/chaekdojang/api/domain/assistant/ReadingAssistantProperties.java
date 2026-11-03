@@ -8,7 +8,7 @@ import java.time.Duration;
 
 /**
  * AI 독서 도우미(RAG) 설정. 키와 응답 API 주소는 ai-summary(OpenAI)를 함께 쓴다.
- * enabled 가 false 면 이 기능의 클라이언트는 외부로 요청을 보내지 않는다.
+ * enabled 가 false 면 이 기능의 클라이언트는 외부로 요청을 보내지 않고, 색인 스케줄러도 돌지 않는다.
  */
 @Component
 @ConfigurationProperties(prefix = "app.reading-assistant")
@@ -22,6 +22,24 @@ public class ReadingAssistantProperties {
     private DataSize maxResponseSize = DataSize.ofMegabytes(4);
     private Duration timeout = Duration.ofSeconds(20);
     private int chunkMaxChars = 1500;
+
+    // 색인
+    private boolean schedulerEnabled = true;
+    private int indexBatchSize = 20;
+    private int maxIndexFailures = 3;
+    private Duration indexRetryDelay = Duration.ofMinutes(10);
+
+    // 검색·답변
+    private int retrievalTopK = 6;
+    private double minSimilarity = 0.2;
+    private int maxQuestionChars = 500;
+    private int maxOutputTokens = 1600;
+    private int dailyQuestionLimit = 20;
+
+    // 비용 기록용 단가(USD / 100만 토큰). 0 이면 비용을 0 으로 기록한다.
+    private double chatInputCostPerMillionTokens = 0;
+    private double chatOutputCostPerMillionTokens = 0;
+    private double embeddingCostPerMillionTokens = 0;
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -41,4 +59,28 @@ public class ReadingAssistantProperties {
     public void setTimeout(Duration timeout) { this.timeout = timeout; }
     public int getChunkMaxChars() { return chunkMaxChars; }
     public void setChunkMaxChars(int chunkMaxChars) { this.chunkMaxChars = chunkMaxChars; }
+    public boolean isSchedulerEnabled() { return schedulerEnabled; }
+    public void setSchedulerEnabled(boolean schedulerEnabled) { this.schedulerEnabled = schedulerEnabled; }
+    public int getIndexBatchSize() { return indexBatchSize; }
+    public void setIndexBatchSize(int indexBatchSize) { this.indexBatchSize = indexBatchSize; }
+    public int getMaxIndexFailures() { return maxIndexFailures; }
+    public void setMaxIndexFailures(int maxIndexFailures) { this.maxIndexFailures = maxIndexFailures; }
+    public Duration getIndexRetryDelay() { return indexRetryDelay; }
+    public void setIndexRetryDelay(Duration indexRetryDelay) { this.indexRetryDelay = indexRetryDelay; }
+    public int getRetrievalTopK() { return retrievalTopK; }
+    public void setRetrievalTopK(int retrievalTopK) { this.retrievalTopK = retrievalTopK; }
+    public double getMinSimilarity() { return minSimilarity; }
+    public void setMinSimilarity(double minSimilarity) { this.minSimilarity = minSimilarity; }
+    public int getMaxQuestionChars() { return maxQuestionChars; }
+    public void setMaxQuestionChars(int maxQuestionChars) { this.maxQuestionChars = maxQuestionChars; }
+    public int getMaxOutputTokens() { return maxOutputTokens; }
+    public void setMaxOutputTokens(int maxOutputTokens) { this.maxOutputTokens = maxOutputTokens; }
+    public int getDailyQuestionLimit() { return dailyQuestionLimit; }
+    public void setDailyQuestionLimit(int dailyQuestionLimit) { this.dailyQuestionLimit = dailyQuestionLimit; }
+    public double getChatInputCostPerMillionTokens() { return chatInputCostPerMillionTokens; }
+    public void setChatInputCostPerMillionTokens(double value) { this.chatInputCostPerMillionTokens = value; }
+    public double getChatOutputCostPerMillionTokens() { return chatOutputCostPerMillionTokens; }
+    public void setChatOutputCostPerMillionTokens(double value) { this.chatOutputCostPerMillionTokens = value; }
+    public double getEmbeddingCostPerMillionTokens() { return embeddingCostPerMillionTokens; }
+    public void setEmbeddingCostPerMillionTokens(double value) { this.embeddingCostPerMillionTokens = value; }
 }

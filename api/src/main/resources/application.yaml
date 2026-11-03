@@ -178,6 +178,23 @@ app:
     timeout: ${READING_ASSISTANT_TIMEOUT:20s}
     # 이 글자 수 이하 독후감은 한 덩어리로 색인하고, 더 긴 글만 줄·문장 경계로 나눈다
     chunk-max-chars: ${READING_ASSISTANT_CHUNK_MAX_CHARS:1500}
+    # 색인: 켠 사용자의 독후감과 색인을 주기적으로 비교해 맞춘다
+    scheduler-enabled: ${READING_ASSISTANT_SCHEDULER_ENABLED:true}
+    index-delay-ms: ${READING_ASSISTANT_INDEX_DELAY_MS:15000}
+    index-initial-delay-ms: ${READING_ASSISTANT_INDEX_INITIAL_DELAY_MS:30000}
+    index-batch-size: ${READING_ASSISTANT_INDEX_BATCH_SIZE:20}
+    max-index-failures: ${READING_ASSISTANT_MAX_INDEX_FAILURES:3}
+    index-retry-delay: ${READING_ASSISTANT_INDEX_RETRY_DELAY:10m}
+    # 검색·답변: 기준 유사도 미만이면 답변 모델을 부르지 않는다(평가 세트로 조정)
+    retrieval-top-k: ${READING_ASSISTANT_RETRIEVAL_TOP_K:6}
+    min-similarity: ${READING_ASSISTANT_MIN_SIMILARITY:0.2}
+    max-question-chars: ${READING_ASSISTANT_MAX_QUESTION_CHARS:500}
+    max-output-tokens: ${READING_ASSISTANT_MAX_OUTPUT_TOKENS:1600}
+    daily-question-limit: ${READING_ASSISTANT_DAILY_QUESTION_LIMIT:20}
+    # 비용 기록용 단가(USD / 100만 토큰). 답변 모델은 기본적으로 독서카드와 같은 모델·단가를 쓴다
+    chat-input-cost-per-million-tokens: ${READING_ASSISTANT_CHAT_INPUT_COST_PER_MILLION_TOKENS:${OPENAI_INPUT_COST_PER_MILLION_TOKENS:0}}
+    chat-output-cost-per-million-tokens: ${READING_ASSISTANT_CHAT_OUTPUT_COST_PER_MILLION_TOKENS:${OPENAI_OUTPUT_COST_PER_MILLION_TOKENS:0}}
+    embedding-cost-per-million-tokens: ${OPENAI_EMBEDDING_COST_PER_MILLION_TOKENS:0.02}
   ai-credit:
     # 사업자 정보·정책·PG 심사가 모두 확정되기 전에는 주문 API도 열지 않는다.
     sales-enabled: ${AI_CREDIT_SALES_ENABLED:false}
