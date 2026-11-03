@@ -176,6 +176,8 @@ app:
     embedding-batch-size: ${READING_ASSISTANT_EMBEDDING_BATCH_SIZE:32}
     max-response-size: ${READING_ASSISTANT_MAX_RESPONSE_SIZE:4MB}
     timeout: ${READING_ASSISTANT_TIMEOUT:20s}
+    # 이 글자 수 이하 독후감은 한 덩어리로 색인하고, 더 긴 글만 줄·문장 경계로 나눈다
+    chunk-max-chars: ${READING_ASSISTANT_CHUNK_MAX_CHARS:1500}
   ai-credit:
     # 사업자 정보·정책·PG 심사가 모두 확정되기 전에는 주문 API도 열지 않는다.
     sales-enabled: ${AI_CREDIT_SALES_ENABLED:false}

@@ -21,6 +21,7 @@ public class ReadingAssistantProperties {
     private int embeddingBatchSize = 32;
     private DataSize maxResponseSize = DataSize.ofMegabytes(4);
     private Duration timeout = Duration.ofSeconds(20);
+    private int chunkMaxChars = 1500;
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -38,4 +39,6 @@ public class ReadingAssistantProperties {
     public void setMaxResponseSize(DataSize maxResponseSize) { this.maxResponseSize = maxResponseSize; }
     public Duration getTimeout() { return timeout; }
     public void setTimeout(Duration timeout) { this.timeout = timeout; }
+    public int getChunkMaxChars() { return chunkMaxChars; }
+    public void setChunkMaxChars(int chunkMaxChars) { this.chunkMaxChars = chunkMaxChars; }
 }
