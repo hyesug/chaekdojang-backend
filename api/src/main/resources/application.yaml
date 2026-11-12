@@ -215,6 +215,11 @@ app:
     member-daily-limit: ${FEEDBACK_DAILY_LIMIT_MEMBER:5}
     boundary-message: ${FEEDBACK_BOUNDARY_MESSAGE:도장 코멘트는 참고용이에요. 내 생각과 감상을 가장 중요한 기준으로 삼아주세요.}
     beta-apply-url: ${BETA_APPLY_URL:}
+    # 맞춤법·띄어쓰기 교정 — PROOFREAD_MODEL 이 비면 위 model 을 쓴다
+    proofread-model: ${PROOFREAD_MODEL:}
+    proofread-min-chars: ${PROOFREAD_MIN_CHARS:10}
+    proofread-max-tokens: ${PROOFREAD_MAX_TOKENS:1500}
+    proofread-daily-limit: ${PROOFREAD_DAILY_LIMIT_MEMBER:20}
   # 운세 피드백 내보내기 — 매주 도는 사전 자동 수정 작업이 읽는다. 비어 있으면 내보내기를 막는다
   fortune-feedback:
     export-token: ${FORTUNE_FEEDBACK_EXPORT_TOKEN:}

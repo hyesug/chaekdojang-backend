@@ -19,6 +19,20 @@ public class FeedbackProperties {
     private int memberDailyLimit = 5;
     private String boundaryMessage = "";
     private String betaApplyUrl = "";
+    // 맞춤법·띄어쓰기 교정 — 모델이 비면 위 model 을 쓴다(저비용 모델을 따로 지정할 수 있게)
+    private String proofreadModel = "";
+    private int proofreadMinChars = 10;
+    private int proofreadMaxTokens = 1500;
+    private int proofreadDailyLimit = 20;
+
+    public String getProofreadModel() { return proofreadModel; }
+    public void setProofreadModel(String proofreadModel) { this.proofreadModel = proofreadModel; }
+    public int getProofreadMinChars() { return proofreadMinChars; }
+    public void setProofreadMinChars(int proofreadMinChars) { this.proofreadMinChars = proofreadMinChars; }
+    public int getProofreadMaxTokens() { return proofreadMaxTokens; }
+    public void setProofreadMaxTokens(int proofreadMaxTokens) { this.proofreadMaxTokens = proofreadMaxTokens; }
+    public int getProofreadDailyLimit() { return proofreadDailyLimit; }
+    public void setProofreadDailyLimit(int proofreadDailyLimit) { this.proofreadDailyLimit = proofreadDailyLimit; }
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }

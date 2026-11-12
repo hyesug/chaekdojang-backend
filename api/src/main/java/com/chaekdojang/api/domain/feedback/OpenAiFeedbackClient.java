@@ -1,6 +1,7 @@
 package com.chaekdojang.api.domain.feedback;
 
 import com.chaekdojang.api.domain.feedback.dto.FeedbackResult;
+import com.chaekdojang.api.domain.feedback.dto.ProofreadCorrection;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,76 @@ public class OpenAiFeedbackClient {
             }
         }
         throw lastError != null ? lastError : new IllegalStateException("Feedback generation failed.");
+    }
+
+    /** 맞춤법·띄어쓰기 교정 — 고칠 구간 목록만 받는다(본문 전체를 다시 쓰게 하면 출력 토큰이 본문 길이만큼 든다) */
+    public List<ProofreadCorrection> proofread(String content) {
+        if (properties.getApiKey() == null || properties.getApiKey().isBlank()) {
+            throw new IllegalStateException("OPENAI_API_KEY is not configured.");
+        }
+        String model = properties.getProofreadModel() == null || properties.getProofreadModel().isBlank()
+                ? properties.getModel()
+                : properties.getProofreadModel();
+        if (model == null || model.isBlank()) {
+            throw new IllegalStateException("PROOFREAD_MODEL or LLM_MODEL is not configured.");
+        }
+        JsonNode response = webClient.post()
+                .uri(properties.getApiUrl())
+                .header("Authorization", "Bearer " + properties.getApiKey())
+                .header("Content-Type", "application/json")
+                .bodyValue(proofreadRequestBody(model, content))
+                .retrieve()
+                .bodyToMono(JsonNode.class)
+                .block(properties.getTimeout());
+        try {
+            JsonNode corrections = objectMapper.readTree(extractText(response)).path("corrections");
+            if (!corrections.isArray()) {
+                throw new IllegalStateException("Proofread result has no corrections array.");
+            }
+            return objectMapper.readerForListOf(ProofreadCorrection.class).readValue(corrections);
+        } catch (Exception e) {
+            throw new IllegalStateException("Proofread JSON parsing failed: " + e.getMessage(), e);
+        }
+    }
+
+    private Map<String, Object> proofreadRequestBody(String model, String content) {
+        Map<String, Object> correction = Map.of(
+                "type", "object",
+                "additionalProperties", false,
+                "properties", Map.of(
+                        "before", Map.of("type", "string"),
+                        "after", Map.of("type", "string"),
+                        "kind", Map.of("type", "string", "enum", List.of("맞춤법", "띄어쓰기", "문장부호"))
+                ),
+                "required", List.of("before", "after", "kind")
+        );
+        return Map.of(
+                "model", model,
+                "input", List.of(
+                        Map.of("role", "system", "content", ProofreadPrompt.SYSTEM_PROMPT),
+                        Map.of("role", "user", "content", "<글>\n" + content + "\n</글>")
+                ),
+                "text", Map.of(
+                        "format", Map.of(
+                                "type", "json_schema",
+                                "name", "proofread",
+                                "strict", true,
+                                "schema", Map.of(
+                                        "type", "object",
+                                        "additionalProperties", false,
+                                        "properties", Map.of(
+                                                "corrections", Map.of(
+                                                        "type", "array",
+                                                        "maxItems", 30,
+                                                        "items", correction
+                                                )
+                                        ),
+                                        "required", List.of("corrections")
+                                )
+                        )
+                ),
+                "max_output_tokens", properties.getProofreadMaxTokens()
+        );
     }
 
     private JsonNode callOpenAi(String content) {
