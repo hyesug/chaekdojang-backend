@@ -22,17 +22,17 @@ public class AssistantQueryStore {
             int retrievedCount, int citedCount, Double topSimilarity,
             String embeddingModel, String chatModel, String promptVersion,
             long embeddingTokens, long inputTokens, long outputTokens, BigDecimal estimatedCost,
-            long retrievalMs, long generationMs, long totalMs, String errorType) {}
+            long retrievalMs, long generationMs, long totalMs, String errorType, AssistantScope scope) {}
 
     public void insert(QueryRecord record) {
         jdbc.update("""
                 INSERT INTO reading_assistant_queries
                     (user_id, status, question_chars, retrieved_count, cited_count, top_similarity,
                      embedding_model, chat_model, prompt_version, embedding_tokens, input_tokens, output_tokens,
-                     estimated_cost, retrieval_ms, generation_ms, total_ms, error_type, created_at)
+                     estimated_cost, retrieval_ms, generation_ms, total_ms, error_type, scope, created_at)
                 VALUES (:userId, :status, :questionChars, :retrievedCount, :citedCount, :topSimilarity,
                         :embeddingModel, :chatModel, :promptVersion, :embeddingTokens, :inputTokens, :outputTokens,
-                        :estimatedCost, :retrievalMs, :generationMs, :totalMs, :errorType, :createdAt)
+                        :estimatedCost, :retrievalMs, :generationMs, :totalMs, :errorType, :scope, :createdAt)
                 """, new MapSqlParameterSource()
                 .addValue("userId", record.userId())
                 .addValue("status", record.status().name())
@@ -51,6 +51,7 @@ public class AssistantQueryStore {
                 .addValue("generationMs", record.generationMs())
                 .addValue("totalMs", record.totalMs())
                 .addValue("errorType", record.errorType())
+                .addValue("scope", record.scope().name())
                 .addValue("createdAt", Timestamp.valueOf(LocalDateTime.now())));
     }
 

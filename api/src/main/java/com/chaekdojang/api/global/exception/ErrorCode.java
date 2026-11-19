@@ -48,6 +48,7 @@ public enum ErrorCode {
     AI_REFLECTION_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 사용할 수 있는 AI 회고 횟수를 모두 사용했습니다."),
     READING_ASSISTANT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI 독서 도우미를 잠시 이용할 수 없습니다."),
     READING_ASSISTANT_NOT_ACTIVATED(HttpStatus.CONFLICT, "AI 독서 도우미를 먼저 켜 주세요."),
+    READING_ASSISTANT_NOTICE_REQUIRED(HttpStatus.CONFLICT, "AI 독서 도우미 안내를 먼저 확인해 주세요."),
     READING_ASSISTANT_INVALID_QUESTION(HttpStatus.BAD_REQUEST, "질문을 1~500자로 입력해 주세요."),
     READING_ASSISTANT_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 물어볼 수 있는 횟수를 모두 사용했습니다."),
     READING_ASSISTANT_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "답변이 늦어지고 있어요. 잠시 후 다시 물어봐 주세요."),

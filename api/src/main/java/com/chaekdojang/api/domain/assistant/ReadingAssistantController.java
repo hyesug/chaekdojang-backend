@@ -1,5 +1,6 @@
 package com.chaekdojang.api.domain.assistant;
 
+import com.chaekdojang.api.domain.assistant.dto.AiSearchOptOutRequest;
 import com.chaekdojang.api.domain.assistant.dto.AssistantAnswerResponse;
 import com.chaekdojang.api.domain.assistant.dto.AssistantQuestionRequest;
 import com.chaekdojang.api.domain.assistant.dto.AssistantStatusResponse;
@@ -39,9 +40,24 @@ public class ReadingAssistantController {
         return ApiResponse.ok(assistantService.deactivate(SecurityUtils.getCurrentUserId()));
     }
 
-    @Operation(summary = "내 독후감에 질문", description = "관련 독후감을 찾아 근거 번호와 함께 답합니다.")
+    @Operation(summary = "전체 검색 안내 확인",
+            description = "질문 내용과 공개 독후감 발췌가 외부 AI 서비스로 전송된다는 안내를 확인합니다(한 번만).")
+    @PostMapping("/notice")
+    public ApiResponse<AssistantStatusResponse> acknowledgeNotice() {
+        return ApiResponse.ok(assistantService.acknowledgeNotice(SecurityUtils.getCurrentUserId()));
+    }
+
+    @Operation(summary = "AI 검색 제외 설정", description = "내 공개 독후감을 다른 사람의 AI 도우미 검색에서 빼거나 넣습니다.")
+    @PutMapping("/ai-search")
+    public ApiResponse<AssistantStatusResponse> setAiSearchOptOut(@RequestBody @Valid AiSearchOptOutRequest request) {
+        return ApiResponse.ok(assistantService.setAiSearchOptOut(SecurityUtils.getCurrentUserId(), request.optOut()));
+    }
+
+    @Operation(summary = "도우미에 질문",
+            description = "scope=ALL 이면 책도장 공개 독후감 전체에서, MINE(기본)이면 내 독후감에서 찾아 근거 번호와 함께 답합니다.")
     @PostMapping("/questions")
     public ApiResponse<AssistantAnswerResponse> ask(@RequestBody @Valid AssistantQuestionRequest request) {
-        return ApiResponse.ok(assistantService.ask(SecurityUtils.getCurrentUserId(), request.question()));
+        return ApiResponse.ok(assistantService.ask(
+                SecurityUtils.getCurrentUserId(), request.question(), request.scopeOrDefault()));
     }
 }

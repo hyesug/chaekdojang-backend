@@ -139,7 +139,7 @@ class ReadingAssistantEvalRunner {
 
             long started = System.nanoTime();
             try {
-                AssistantAnswerResponse answer = assistant.ask(userId, question);
+                AssistantAnswerResponse answer = assistant.ask(userId, question, AssistantScope.MINE);
                 result.put("status", answer.status().name());
                 result.put("answer", answer.answer());
                 ArrayNode cited = result.putArray("cited");

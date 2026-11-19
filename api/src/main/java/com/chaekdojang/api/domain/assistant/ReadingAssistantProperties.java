@@ -14,6 +14,8 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "app.reading-assistant")
 public class ReadingAssistantProperties {
     private boolean enabled = false;
+    /** 공개 독후감 전체 검색 스위치. enabled 와 함께 켜져 있어야 동작한다. */
+    private boolean globalEnabled = false;
     private String chatModel = "gpt-5.5";
     private String embeddingModel = "text-embedding-3-small";
     private int embeddingDimensions = 1536;
@@ -31,6 +33,10 @@ public class ReadingAssistantProperties {
 
     // 검색·답변
     private int retrievalTopK = 6;
+    /** 전체 검색: 가까운 청크를 이만큼 뽑은 뒤, 글·작성자가 겹치지 않게 골라 globalTopK 개를 쓴다. */
+    private int globalCandidatePool = 40;
+    private int globalTopK = 8;
+    private int globalMaxReviewsPerAuthor = 2;
     private double minSimilarity = 0.2;
     private int maxQuestionChars = 500;
     private int maxOutputTokens = 1600;
@@ -43,6 +49,14 @@ public class ReadingAssistantProperties {
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public boolean isGlobalEnabled() { return globalEnabled; }
+    public void setGlobalEnabled(boolean globalEnabled) { this.globalEnabled = globalEnabled; }
+    public int getGlobalCandidatePool() { return globalCandidatePool; }
+    public void setGlobalCandidatePool(int globalCandidatePool) { this.globalCandidatePool = globalCandidatePool; }
+    public int getGlobalTopK() { return globalTopK; }
+    public void setGlobalTopK(int globalTopK) { this.globalTopK = globalTopK; }
+    public int getGlobalMaxReviewsPerAuthor() { return globalMaxReviewsPerAuthor; }
+    public void setGlobalMaxReviewsPerAuthor(int globalMaxReviewsPerAuthor) { this.globalMaxReviewsPerAuthor = globalMaxReviewsPerAuthor; }
     public String getChatModel() { return chatModel; }
     public void setChatModel(String chatModel) { this.chatModel = chatModel; }
     public String getEmbeddingModel() { return embeddingModel; }

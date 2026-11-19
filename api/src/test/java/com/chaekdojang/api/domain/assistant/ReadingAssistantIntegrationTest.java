@@ -126,7 +126,7 @@ class ReadingAssistantIntegrationTest {
         assertThat(chunkCount(other)).isEqualTo(1);
         assertThat(chunkCount(notActivated)).isZero();
 
-        AssistantAnswerResponse answer = assistant.ask(me.getId(), "데미안에서 알을 깨고 나오는 장면에 대해 뭐라고 썼지?");
+        AssistantAnswerResponse answer = assistant.ask(me.getId(), "데미안에서 알을 깨고 나오는 장면에 대해 뭐라고 썼지?", AssistantScope.MINE);
 
         assertThat(answer.status()).isEqualTo(AssistantAnswerStatus.ANSWERED);
         assertThat(answer.sources()).isNotEmpty();
@@ -158,7 +158,7 @@ class ReadingAssistantIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT content FROM review_chunks WHERE review_id = ?",
                 String.class, princeReview.getId())).contains("여우가 길들인다");
 
-        AssistantAnswerResponse answer = assistant.ask(me.getId(), "데미안 알을 깨고 나오는 장면");
+        AssistantAnswerResponse answer = assistant.ask(me.getId(), "데미안 알을 깨고 나오는 장면", AssistantScope.MINE);
 
         assertThat(answer.status()).isEqualTo(AssistantAnswerStatus.NO_RELEVANT_REVIEWS);
         verify(responsesClient, never()).generate(anyString(), anyString(), anyString(), anyMap(), anyInt());
@@ -177,7 +177,7 @@ class ReadingAssistantIntegrationTest {
         assertThat(chunkCount(me)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM review_index_states WHERE user_id = ?",
                 Long.class, me.getId())).isZero();
-        assertThat(errorOf(() -> assistant.ask(me.getId(), "데미안"))).isEqualTo(ErrorCode.READING_ASSISTANT_NOT_ACTIVATED);
+        assertThat(errorOf(() -> assistant.ask(me.getId(), "데미안", AssistantScope.MINE))).isEqualTo(ErrorCode.READING_ASSISTANT_NOT_ACTIVATED);
     }
 
     @Test
@@ -203,7 +203,7 @@ class ReadingAssistantIntegrationTest {
         indexer.runOnce();
         answerWith("{\"answer\":\"주인공은 결국 성공합니다 [7]\",\"answerable\":true,\"citedSources\":[7]}");
 
-        AssistantAnswerResponse answer = assistant.ask(me.getId(), "데미안 알을 깨고 나오는 장면 결말");
+        AssistantAnswerResponse answer = assistant.ask(me.getId(), "데미안 알을 깨고 나오는 장면 결말", AssistantScope.MINE);
 
         assertThat(answer.status()).isEqualTo(AssistantAnswerStatus.NO_ANSWER);
         assertThat(answer.answer()).isEqualTo(ReadingAssistantService.UNGROUNDED_MESSAGE);
@@ -233,7 +233,7 @@ class ReadingAssistantIntegrationTest {
 
         doThrow(new AiCallException(Reason.TIMEOUT, "slow"))
                 .when(embeddingClient).embed(eq(List.of("데미안 알을 깨는 장면")));
-        assertThat(errorOf(() -> assistant.ask(me.getId(), "데미안 알을 깨는 장면")))
+        assertThat(errorOf(() -> assistant.ask(me.getId(), "데미안 알을 깨는 장면", AssistantScope.MINE)))
                 .isEqualTo(ErrorCode.READING_ASSISTANT_TIMEOUT);
         assertThat(jdbc.queryForObject(
                 "SELECT error_type FROM reading_assistant_queries WHERE user_id = ? AND status = 'FAILED'",
@@ -248,9 +248,9 @@ class ReadingAssistantIntegrationTest {
         assistant.activate(me.getId());
         indexer.runOnce();
 
-        for (int i = 0; i < 3; i++) assistant.ask(me.getId(), "데미안 알을 깨는 장면 " + i);
+        for (int i = 0; i < 3; i++) assistant.ask(me.getId(), "데미안 알을 깨는 장면 " + i, AssistantScope.MINE);
 
-        assertThat(errorOf(() -> assistant.ask(me.getId(), "데미안 한 번 더")))
+        assertThat(errorOf(() -> assistant.ask(me.getId(), "데미안 한 번 더", AssistantScope.MINE)))
                 .isEqualTo(ErrorCode.READING_ASSISTANT_LIMIT_EXCEEDED);
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM reading_assistant_queries WHERE user_id = ? AND input_tokens > 0",

@@ -36,11 +36,12 @@ public class ReviewIndexer {
         if (!properties.isEnabled() || openAi.getApiKey() == null || openAi.getApiKey().isBlank()) {
             return new RunResult(0, 0, 0);
         }
-        int removed = store.deleteOrphans();
+        boolean global = properties.isGlobalEnabled();
+        int removed = store.deleteOrphans(global);
         String model = properties.getEmbeddingModel();
         int chunkMaxChars = properties.getChunkMaxChars();
         List<IndexCandidate> candidates = store.findStale(
-                model, chunkMaxChars, properties.getMaxIndexFailures(),
+                global, model, chunkMaxChars, properties.getMaxIndexFailures(),
                 LocalDateTime.now().minus(properties.getIndexRetryDelay()),
                 Math.max(1, properties.getIndexBatchSize()));
         if (candidates.isEmpty()) return new RunResult(removed, 0, 0);
@@ -75,7 +76,7 @@ public class ReviewIndexer {
             List<float[]> vectors = embeddings.vectors().subList(offset, offset + chunks.size());
             offset += chunks.size();
             Boolean saved = transactionTemplate.execute(status -> {
-                if (!store.lockEnabledUser(candidate.userId())) return false;
+                if (!store.lockAndCheckIndexable(candidate.reviewId(), candidate.userId(), global)) return false;
                 store.replaceChunks(candidate, model, chunkMaxChars, chunks, vectors);
                 return true;
             });

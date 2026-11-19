@@ -169,6 +169,8 @@ app:
     # AI 독서 도우미(내 독후감 RAG). 기본은 꺼짐 — 꺼져 있으면 외부 AI 호출을 하지 않는다.
     # 키·응답 API 주소는 ai-summary(OpenAI)를 함께 쓴다. 임베딩 차원은 embedding-model 과 맞아야 한다.
     enabled: ${READING_ASSISTANT_ENABLED:false}
+    # 공개 독후감 전체 검색(enabled 와 함께 켜야 함). 켜면 모든 회원의 공개·비스포일러 독후감을 색인한다
+    global-enabled: ${READING_ASSISTANT_GLOBAL_ENABLED:false}
     chat-model: ${READING_ASSISTANT_CHAT_MODEL:${OPENAI_REVIEW_SUMMARY_MODEL:gpt-5.5}}
     embedding-model: ${READING_ASSISTANT_EMBEDDING_MODEL:text-embedding-3-small}
     embedding-dimensions: ${READING_ASSISTANT_EMBEDDING_DIMENSIONS:1536}
@@ -187,6 +189,9 @@ app:
     index-retry-delay: ${READING_ASSISTANT_INDEX_RETRY_DELAY:10m}
     # 검색·답변: 기준 유사도 미만이면 답변 모델을 부르지 않는다(평가 세트로 조정)
     retrieval-top-k: ${READING_ASSISTANT_RETRIEVAL_TOP_K:6}
+    global-candidate-pool: ${READING_ASSISTANT_GLOBAL_CANDIDATE_POOL:40}
+    global-top-k: ${READING_ASSISTANT_GLOBAL_TOP_K:8}
+    global-max-reviews-per-author: ${READING_ASSISTANT_GLOBAL_MAX_REVIEWS_PER_AUTHOR:2}
     min-similarity: ${READING_ASSISTANT_MIN_SIMILARITY:0.2}
     max-question-chars: ${READING_ASSISTANT_MAX_QUESTION_CHARS:500}
     max-output-tokens: ${READING_ASSISTANT_MAX_OUTPUT_TOKENS:1600}
