@@ -2,6 +2,12 @@
 # 운영 서버·운영 DNS를 건드리지 못하도록 대상 값을 여기서 고정하고, 실행할 때마다 다시 확인한다.
 $ErrorActionPreference = 'Stop'
 
+# AWS 자격 증명: aws login 임시 자격 증명 → 변경용 역할(1시간). 장기 액세스 키는 쓰지 않는다.
+# 필요 권한: 스테이징 시작·중지, 스테이징 네트워크 인터페이스 공인 IP, 사전 정의 SSM 문서.
+$PrevAwsProfile = $env:AWS_PROFILE   # 스크립트가 끝나면 Start/Stop 스크립트가 되돌린다
+if (-not $env:CHAEKDOJANG_STAGING_PROFILE) { $env:CHAEKDOJANG_STAGING_PROFILE = 'chaekdojang-ai-ops' }
+$env:AWS_PROFILE = $env:CHAEKDOJANG_STAGING_PROFILE
+
 $Staging = [ordered]@{
   Region       = 'ap-northeast-2'
   InstanceId   = 'i-0b22c9c04390abada'
@@ -91,15 +97,17 @@ function Wait-DnsPointsTo($Ip, [int]$TimeoutSec = 600) {
   return $false
 }
 
-# SSM으로 스테이징 서버에서 명령을 실행하고 결과를 돌려준다(스테이징 인스턴스 ID만 사용).
-function Invoke-StagingCommand([string[]]$Commands, [int]$TimeoutSec = 600) {
-  $json = @{ commands = $Commands } | ConvertTo-Json -Compress
+# SSM으로 스테이징 서버에서 "사전 정의 문서"만 실행하고 결과를 돌려준다(임의 셸 명령은 쓰지 않는다).
+# 변경용 역할(chaekdojang-ai-operator)은 AWS-RunShellScript 를 쓸 수 없다.
+function Invoke-StagingDocument([string]$Document, [hashtable]$Parameters, [int]$TimeoutSec = 600) {
+  $json = @{}; foreach ($k in $Parameters.Keys) { $json[$k] = @($Parameters[$k]) }
   $file = New-TemporaryFile
   try {
-    Set-Content -Path $file -Value $json -Encoding ascii
+    Set-Content -Path $file -Value ($json | ConvertTo-Json -Compress) -Encoding ascii
     $id = aws ssm send-command --region $Staging.Region --instance-ids $Staging.InstanceId `
-      --document-name AWS-RunShellScript --comment 'staging-up' --parameters "file://$file" `
+      --document-name $Document --comment 'staging-up' --parameters "file://$file" `
       --query Command.CommandId --output text
+    if ($LASTEXITCODE -ne 0) { throw "SSM 문서 실행 요청 실패: $Document" }
   } finally { Remove-Item $file -ErrorAction SilentlyContinue }
   $deadline = (Get-Date).AddSeconds($TimeoutSec)
   do {
