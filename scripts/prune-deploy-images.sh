@@ -33,8 +33,35 @@ if [ "$KEEP" -lt 3 ]; then
   exit 1
 fi
 
+RECENT_MINUTES="${RECENT_MINUTES:-120}"
+LOCK_FILE="${LOCK_FILE:-/tmp/chaekdojang-prune-images.lock}"
+
+# 같은 서버에서 정리가 겹치지 않게 한다(배포 작업이 취소돼도 서버의 SSM 명령은 계속 돌 수 있음).
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$LOCK_FILE"
+  if ! flock -n 9; then
+    echo "다른 이미지 정리가 진행 중입니다: 건너뜁니다."
+    exit 0
+  fi
+fi
+
 image_id() {
   sudo docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true
+}
+
+# 최근 RECENT_MINUTES 안에 받았거나 태그한 이미지는 지우지 않는다.
+# 동시에 진행 중인 다른 배포가 막 받은 이미지(아직 성공 기록 전)를 지우는 일을 막는다.
+recently_tagged() {
+  local t now ts
+  t="$(sudo docker image inspect -f '{{.Metadata.LastTagTime}}' "$1" 2>/dev/null || true)"
+  case "$t" in ''|0001-01-01*) return 1 ;; esac
+  t="${t%% +*}"   # "2026-11-19 14:27:35.123 +0000 UTC" → "2026-11-19 14:27:35.123"
+  t="${t%%.*}"    # 소수 초 제거
+  ts="$(TZ=UTC date -d "$t" +%s 2>/dev/null || true)"
+  # 시각을 해석하지 못하면 안전하게 "최근"으로 보고 지우지 않는다.
+  case "$ts" in ''|*[!0-9]*) return 0 ;; esac
+  now="$(date +%s)"
+  [ $((now - ts)) -lt $((RECENT_MINUTES * 60)) ]
 }
 
 if [ ! -f "$HISTORY" ]; then
@@ -90,6 +117,10 @@ sudo docker images "$REPO" --format '{{.Tag}}' \
       case " $keep_ids " in
         *" $id "*) continue ;;
       esac
+      if recently_tagged "$ref"; then
+        echo "keep (최근 ${RECENT_MINUTES}분 안에 받은 이미지) $ref"
+        continue
+      fi
       if [ "${DRY_RUN:-0}" = "1" ]; then
         echo "dry-run remove $ref"
       elif sudo docker rmi "$ref" >/dev/null; then

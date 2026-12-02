@@ -98,6 +98,9 @@ jobs:
 
           cat > deploy-script.sh <<EOF
           set -euo pipefail
+          # GitHub에서 작업이 취소돼도 서버의 SSM 명령은 계속 돌 수 있으므로, 서버에서 배포를 한 번에 하나만 실행한다.
+          exec 9>/tmp/chaekdojang-deploy-prod.lock
+          flock -w 900 9 || { echo "다른 배포가 15분 넘게 진행 중이라 중단합니다."; exit 1; }
 
           export HOME=/root
           export APP_IMAGE="$APP_IMAGE"

@@ -26,7 +26,11 @@ D="$FAKE_DOCKER"
 case "$1 $2" in
   "image inspect")
     ref="${@: -1}"; id="$(awk -v r="$ref" '$1==r {print $2}' "$D/images.txt")"
-    [ -n "$id" ] || exit 1; echo "$id" ;;
+    [ -n "$id" ] || exit 1
+    case "$*" in
+      *LastTagTime*) t="$(awk -v r="$ref" '$1==r {print $2}' "$D/tagtime.txt" 2>/dev/null)"; if [ -n "$t" ]; then echo "${t/T/ }.000000000 +0000 UTC"; else echo "2026-01-01 00:00:00.000000000 +0000 UTC"; fi ;;
+      *) echo "$id" ;;
+    esac ;;
   "ps -aq") awk '{print "c" NR}' "$D/containers.txt" ;;
   "inspect -f") n="${4#c}"; sed -n "${n}p" "$D/containers.txt" ;;
   "images "*)
@@ -95,6 +99,16 @@ printf '%s\n' "$R:$(sha 3)" "$R:$(sha 4)" "$R:$(sha 5)" > "$TMP/h5.log"
 bash "$PRUNE" "$R" '[0-9a-f]{40}' "$TMP/h5.log" 3 >/dev/null 2>&1
 check "5 정상 이미지 누락 시 삭제 없음" "$([ ! -s "$FAKE_DOCKER/removed.txt" ]; echo $?)"
 
+# 시나리오 5b: 다른 배포가 방금 받은(성공 기록 전) 이미지는 최근 태그라 지우지 않음
+setup_docker 5b
+for i in 1 2 3 4 5 8; do echo "$R:$(sha $i) id$i"; done > "$FAKE_DOCKER/images.txt"
+echo "$R:$(sha 8) $(date -u +%FT%T)" > "$FAKE_DOCKER/tagtime.txt"
+echo id5 > "$FAKE_DOCKER/containers.txt"
+bash "$PRUNE" "$R" '[0-9a-f]{40}' "$TMP/h1.log" 3 >/dev/null 2>&1
+check "5b 방금 받은 이미지 보존" "$(grep -q "$(sha 8)" "$FAKE_DOCKER/removed.txt"; [ $? -ne 0 ]; echo $?)"
+check "5b 오래된 정상(1,2)은 삭제" "$([ "$(sort "$FAKE_DOCKER/removed.txt" | tr '
+' ' ')" = "$R:$(sha 1) $R:$(sha 2) " ]; echo $?)"
+
 # 시나리오 6: DRY_RUN 은 지우지 않음, 3 미만 지정은 거부
 setup_docker 6
 cp "$TMP/d1/images.txt" "$FAKE_DOCKER/images.txt" 2>/dev/null
@@ -131,22 +145,37 @@ after="$(cd "$TMP/restore/machine" && sha256sum system@aaa-0001.journal user-100
 check "J2 보관본 해시가 원본과 같음" "$([ "$before" = "$after" ]; echo $?)"
 check "J2 보관본 SHA256SUMS 기록" "$(cd "$A" && sha256sum --quiet -c SHA256SUMS; echo $?)"
 
-# 보관본 검증 실패 시 원본 유지: tar 를 손상 보관본을 만드는 가짜로 바꾼다.
+# 보관본 검증 실패 시 원본 유지: 꺼낼 때 내용이 달라지는 가짜 tar
+REAL_TAR="$(command -v tar)"
 J3="$TMP/journal3/m"; mkdir -p "$J3"; head -c 1000 /dev/urandom > "$J3/system@x-1.journal"; touch -d '100 days ago' "$J3/system@x-1.journal"
-cat > "$TMP/bin/tar" <<'EOF'
+cat > "$TMP/bin/tar" <<EOF
 #!/usr/bin/env bash
-for a in "$@"; do if [ "$a" = "-cJf" ]; then mode=c; fi; done
-if [ "${mode:-}" = c ]; then /usr/bin/tar "$@" && exit 0; fi
-/usr/bin/tar "$@" || exit $?
-find "${2}" -type f -name '*.journal' -exec sh -c 'echo corrupt >> "$1"' _ {} \;
+case " \$* " in *" -xJOf "*) "$REAL_TAR" "\$@"; echo corrupt ;; *) exec "$REAL_TAR" "\$@" ;; esac
 EOF
 chmod +x "$TMP/bin/tar"
 JOURNAL_DIR="$TMP/journal3" ARCHIVE_DIR="$TMP/archive3" bash "$ARCH" 60 >/dev/null 2>&1; rc=$?
 rm -f "$TMP/bin/tar"
 check "J3 검증 실패 시 실패 종료" "$([ "$rc" -ne 0 ]; echo $?)"
 check "J3 검증 실패 시 원본 유지" "$([ -f "$J3/system@x-1.journal" ]; echo $?)"
+check "J3 미완성 보관본 정리" "$([ -z "$(ls "$TMP/archive3"/journal-files_* 2>/dev/null)" ]; echo $?)"
+
+# 여유 공간 부족이면 아무것도 바꾸지 않음
+FREE_MARGIN_MB=999999999 JOURNAL_DIR="$TMP/journal3" ARCHIVE_DIR="$TMP/archive4" bash "$ARCH" 60 >/dev/null 2>&1; rc=$?
+check "J5 공간 부족 시 실패 종료" "$([ "$rc" -ne 0 ]; echo $?)"
+check "J5 공간 부족 시 원본 유지·보관본 없음" "$([ -f "$J3/system@x-1.journal" ] && [ -z "$(ls "$TMP/archive4"/journal-files_* 2>/dev/null)" ]; echo $?)"
 
 JOURNAL_DIR="$TMP/journal" ARCHIVE_DIR="$A" bash "$ARCH" 3 >/dev/null 2>&1; check "J4 7일 미만 기준 거부" "$([ $? -ne 0 ]; echo $?)"
+
+if command -v flock >/dev/null 2>&1; then
+  setup_docker 7
+  cp "$TMP/d6/images.txt" "$FAKE_DOCKER/images.txt"; echo id5 > "$FAKE_DOCKER/containers.txt"
+  exec 8>"$TMP/prune.lock"; flock -n 8
+  out="$(LOCK_FILE="$TMP/prune.lock" bash "$PRUNE" "$R" '[0-9a-f]{40}' "$TMP/h1.log" 3 2>&1)"
+  exec 8>&-
+  check "L1 정리 동시 실행 시 건너뜀" "$([ ! -s "$FAKE_DOCKER/removed.txt" ] && echo "$out" | grep -q '진행 중'; echo $?)"
+else
+  echo "skip L1 (flock 없음)"
+fi
 
 echo "통과 $pass, 실패 $fail"
 [ "$fail" -eq 0 ]
