@@ -150,6 +150,8 @@ jobs:
               sudo env APP_IMAGE="\$APP_IMAGE" MAIL_USERNAME="\$MAIL_USERNAME" MAIL_PASSWORD="\$MAIL_PASSWORD" docker compose --env-file .env.production -f docker-compose.prod.yml ps
               sudo docker builder prune -af --filter "until=24h" || true
               sudo docker image prune -f || true
+              # 커밋별 태그 이미지가 쌓여 디스크가 차지 않도록 최신 3개(현재·직전 2개)만 남긴다.
+              bash scripts/prune-deploy-images.sh ghcr.io/hyesug/chaekdojang-api '[0-9a-f]{40}' 3 || true
               git log -1 --oneline
               exit 0
             fi
