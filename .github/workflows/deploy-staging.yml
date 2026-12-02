@@ -132,9 +132,10 @@ jobs:
                 echo "image=\$APP_IMAGE"
               } | tee deploy_history/latest-staging.env
               sudo env APP_IMAGE="\$APP_IMAGE" MAIL_USERNAME="\$MAIL_USERNAME" MAIL_PASSWORD="\$MAIL_PASSWORD" docker compose --env-file .env.staging -f docker-compose.staging.yml ps
-              # 스테이징 이미지가 쌓이지 않도록 최신 3개만 남긴다(스크립트가 있는 브랜치에서만).
+              # 정상 배포 기록을 남기고, 현재·직전 정상 배포 2개만 남긴다(스크립트가 있는 브랜치에서만).
+              echo "\$APP_IMAGE" >> deploy_history/success-staging-images.log
               if [ -f scripts/prune-deploy-images.sh ]; then
-                bash scripts/prune-deploy-images.sh ghcr.io/hyesug/chaekdojang-api 'staging-[0-9a-f]{40}' 3 || true
+                bash scripts/prune-deploy-images.sh ghcr.io/hyesug/chaekdojang-api 'staging-[0-9a-f]{40}' deploy_history/success-staging-images.log 3 || true
               fi
               git log -1 --oneline
               exit 0
