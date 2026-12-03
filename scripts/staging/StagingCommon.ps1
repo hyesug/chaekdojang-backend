@@ -10,7 +10,7 @@ $env:AWS_PROFILE = $env:CHAEKDOJANG_STAGING_PROFILE
 
 $Staging = [ordered]@{
   Region       = 'ap-northeast-2'
-  InstanceId   = 'i-0b22c9c04390abada'
+  InstanceId   = 'i-01966c46b5101dee8'
   InstanceName = 'chaekdojang-api-staging'   # EC2 Name 태그가 이 값이 아니면 중단
   Zone         = 'chaekdojang.com'
   RecordName   = 'staging-api.chaekdojang.com'

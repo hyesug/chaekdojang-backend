@@ -28,7 +28,7 @@ jobs:
       MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
       MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
       AWS_REGION: ap-northeast-2
-      EC2_INSTANCE_ID: i-0b22c9c04390abada
+      EC2_INSTANCE_ID: i-01966c46b5101dee8
     steps:
       - name: Checkout
         uses: actions/checkout@v4
