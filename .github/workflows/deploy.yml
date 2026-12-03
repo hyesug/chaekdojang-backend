@@ -63,14 +63,27 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      # x86(t3a)과 ARM(Graviton t4g) 서버 모두에서 같은 태그로 받을 수 있게 두 아키텍처 이미지를 함께 만든다.
+      # 서버는 docker pull 때 자기 아키텍처 이미지를 자동으로 고른다.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build and push image
-        run: |
-          docker build \
-            -t ghcr.io/${{ github.repository }}:${{ github.sha }} \
-            -t ghcr.io/${{ github.repository }}:latest \
-            .
-          docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
-          docker push ghcr.io/${{ github.repository }}:latest
+        uses: docker/build-push-action@v6
+        with:
+          context: ./api
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}:latest
+          cache-from: type=gha,scope=api-prod
+          cache-to: type=gha,mode=max,scope=api-prod
 
   deploy:
     runs-on: ubuntu-latest
