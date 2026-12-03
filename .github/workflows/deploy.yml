@@ -97,7 +97,7 @@ jobs:
       MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
       MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
       AWS_REGION: ap-northeast-2
-      EC2_INSTANCE_ID: i-0362f42382b67f52b
+      EC2_INSTANCE_ID: i-0edf24572914f2156
     steps:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4

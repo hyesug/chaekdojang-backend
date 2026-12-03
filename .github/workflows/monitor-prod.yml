@@ -102,7 +102,7 @@ jobs:
     env:
       AWS_REGION: ap-northeast-2
       AWS_ROLE_ARN: arn:aws:iam::863518416212:role/chaekdojang-github-actions-deploy
-      EC2_INSTANCE_ID: i-0362f42382b67f52b
+      EC2_INSTANCE_ID: i-0edf24572914f2156
     steps:
       - name: Check EC2 disk usage
         run: |
