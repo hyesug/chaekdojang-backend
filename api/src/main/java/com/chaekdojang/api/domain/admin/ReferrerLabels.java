@@ -12,7 +12,7 @@ import java.util.Locale;
  * 리퍼러가 없으면 "직접 방문"으로 센다. AI 서비스 앱이나 일부 화면은 리퍼러를 보내지 않아
  * 실제 AI 유입도 여기에 섞일 수 있다.
  */
-final class ReferrerLabels {
+public final class ReferrerLabels {
 
     private static final String DIRECT = "직접 방문";
 
@@ -28,7 +28,7 @@ final class ReferrerLabels {
     private ReferrerLabels() {
     }
 
-    static String of(String referrer) {
+    public static String of(String referrer) {
         if (referrer == null || referrer.isBlank()) return DIRECT;
         if (referrer.equals("chaekdojang://invite/kakao-reading-group")) return "카카오 독서모임 초대 유입";
         if (referrer.equals("chaekdojang://invite/reading-group-link")) return "독서모임 초대 링크 유입";

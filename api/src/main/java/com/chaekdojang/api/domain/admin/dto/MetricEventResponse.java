@@ -1,5 +1,6 @@
 package com.chaekdojang.api.domain.admin.dto;
 
+import com.chaekdojang.api.domain.admin.ReferrerLabels;
 import com.chaekdojang.api.domain.metrics.MetricEvent;
 import com.chaekdojang.api.domain.metrics.UserAgentInfo;
 
@@ -14,6 +15,7 @@ public record MetricEventResponse(
         String sessionId,
         String path,
         String referrer,
+        String referrerLabel,
         long durationMs,
         String device,
         String deviceId,
@@ -33,6 +35,7 @@ public record MetricEventResponse(
                 event.getSessionId(),
                 event.getPath(),
                 event.getReferrer(),
+                ReferrerLabels.of(event.getReferrer()),
                 event.getDurationMs(),
                 event.getDevice(),
                 event.getDeviceId(),
