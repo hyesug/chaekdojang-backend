@@ -3,6 +3,7 @@ package com.chaekdojang.api.domain.admin;
 import com.chaekdojang.api.domain.admin.dto.AccessLogResponse;
 import com.chaekdojang.api.domain.admin.dto.AdminAnalyticsActionResponse;
 import com.chaekdojang.api.domain.admin.dto.AdminAnalyticsPageResponse;
+import com.chaekdojang.api.domain.admin.dto.AdminAnalyticsReferrerResponse;
 import com.chaekdojang.api.domain.admin.dto.AdminAuditLogResponse;
 import com.chaekdojang.api.domain.admin.dto.AdminDashboardSummaryResponse;
 import com.chaekdojang.api.domain.admin.dto.AdminPublicReadAlertResponse;
@@ -192,6 +193,12 @@ public class AdminController {
     public ResponseEntity<ApiResponse<List<AdminAnalyticsPageResponse>>> getAnalyticsPages() {
         return ResponseEntity.ok(ApiResponse.ok(
                 adminService.getAnalyticsPages(SecurityUtils.getCurrentUserId())));
+    }
+
+    @GetMapping("/analytics/referrers")
+    public ResponseEntity<ApiResponse<List<AdminAnalyticsReferrerResponse>>> getAnalyticsReferrers() {
+        return ResponseEntity.ok(ApiResponse.ok(
+                adminService.getAnalyticsReferrers(SecurityUtils.getCurrentUserId())));
     }
 
     @GetMapping("/analytics/actions")

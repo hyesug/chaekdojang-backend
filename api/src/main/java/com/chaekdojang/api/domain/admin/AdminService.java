@@ -369,6 +369,12 @@ public class AdminService {
                 .toList();
     }
 
+    public List<AdminAnalyticsReferrerResponse> getAnalyticsReferrers(Long adminId) {
+        assertAdmin(adminId);
+        LocalDateTime now = LocalDateTime.now(KST);
+        return ReferrerSummary.of(visibleHumanMetricsSince(now.minusDays(30)), LocalDate.now(KST).atStartOfDay(), now);
+    }
+
     public List<AdminAnalyticsActionResponse> getAnalyticsActions(Long adminId) {
         assertAdmin(adminId);
         Map<String, ActionAccumulator> summaries = new HashMap<>();
