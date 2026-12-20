@@ -1,5 +1,6 @@
 package com.chaekdojang.api.domain.user;
 
+import com.chaekdojang.api.domain.message.DirectMessageService;
 import com.chaekdojang.api.domain.book.Book;
 import com.chaekdojang.api.domain.book.BookCategoryResolver;
 import com.chaekdojang.api.domain.book.BookRepository;
@@ -65,6 +66,7 @@ public class UserService {
     private final InquiryRepository inquiryRepository;
     private final MetricEventService metricEventService;
     private final FortuneProfileRepository fortuneProfileRepository;
+    private final DirectMessageService directMessageService;
 
     public UserProfileResponse getMyProfile() {
         Long userId = SecurityUtils.getCurrentUserId();
@@ -85,6 +87,7 @@ public class UserService {
         subscriptionRepository.deactivateAllActiveByUserId(userId);
         userAuthProviderRepository.deleteAllByUserId(userId);
         fortuneProfileRepository.deleteByUserId(userId);
+        directMessageService.removeAllForWithdrawnUser(userId);
         metricEventRepository.anonymizeUser(userId);
         inquiryRepository.findAllByUserIdAndDeletedAtIsNull(userId)
                 .forEach(inquiry -> inquiry.softDelete());

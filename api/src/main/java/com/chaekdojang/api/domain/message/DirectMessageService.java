@@ -122,6 +122,8 @@ public class DirectMessageService {
         message.hideFor(userId);
         // 안 읽은 채 지운 받은 쪽지가 안 읽은 수에 남지 않게 한다
         if (!message.isSentBy(userId)) message.markRead();
+        // 상대도 이미 지웠으면 더 둘 이유가 없으므로 바로 완전히 삭제한다
+        if (message.isHiddenByBoth()) messageRepository.delete(message);
     }
 
     @Transactional
@@ -131,6 +133,22 @@ public class DirectMessageService {
         messageRepository.markConversationRead(userId, partnerId, now);
         messageRepository.hideSentInConversation(userId, partnerId, now);
         messageRepository.hideReceivedInConversation(userId, partnerId, now);
+        messageRepository.purgeHiddenByBothFor(userId);
+    }
+
+    /** 회원 탈퇴: 그 사람 쪽 쪽지함을 모두 지우고, 상대도 지운 쪽지는 완전히 삭제한다 */
+    @Transactional
+    public void removeAllForWithdrawnUser(Long userId) {
+        LocalDateTime now = LocalDateTime.now();
+        messageRepository.hideAllSentBy(userId, now);
+        messageRepository.hideAllReceivedBy(userId, now);
+        messageRepository.purgeHiddenByBothFor(userId);
+    }
+
+    /** 정기 삭제: 양쪽 모두 지웠거나 보관 기간이 지난 쪽지를 완전히 삭제한다 */
+    @Transactional
+    public int purgeExpired(int retentionDays) {
+        return messageRepository.purgeExpired(LocalDateTime.now().minusDays(retentionDays));
     }
 
     private User activeUser(Long id, ErrorCode missing) {

@@ -7,6 +7,7 @@ import com.chaekdojang.api.domain.message.dto.ConversationSummary;
 import com.chaekdojang.api.domain.message.dto.MessageSendRequest;
 import com.chaekdojang.api.domain.user.User;
 import com.chaekdojang.api.domain.user.UserRepository;
+import com.chaekdojang.api.domain.user.UserService;
 import com.chaekdojang.api.global.exception.CustomException;
 import com.chaekdojang.api.global.exception.ErrorCode;
 import org.junit.jupiter.api.AfterEach;
@@ -15,12 +16,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,6 +44,8 @@ class DirectMessageFlowTest {
     @Autowired ChatBlockRepository blocks;
     @Autowired DirectMessageService service;
     @Autowired DirectMessageRepository messages;
+    @Autowired UserService userService;
+    @Autowired JdbcTemplate jdbc;
 
     Long alice;
     Long bob;
@@ -108,6 +113,54 @@ class DirectMessageFlowTest {
         service.deleteConversation(alice);
         assertThat(service.getConversations()).isEmpty();
         assertThat(service.getUnreadCount()).isZero();
+        // 양쪽 모두 지웠으니 DB 에서도 완전히 사라진다
+        assertThat(messages.findById(id)).isEmpty();
+    }
+
+    @Test
+    void 한_통씩_양쪽이_모두_지우면_바로_완전히_삭제된다() {
+        authenticate(alice);
+        Long id = service.send(new MessageSendRequest(bob, "둘 다 지울 쪽지")).id();
+        service.delete(id);
+        assertThat(messages.findById(id)).isPresent();
+
+        authenticate(bob);
+        service.delete(id);
+        assertThat(messages.findById(id)).isEmpty();
+    }
+
+    @Test
+    void 보관_기간이_지난_쪽지는_정기_삭제로_사라진다() {
+        authenticate(alice);
+        Long old = service.send(new MessageSendRequest(bob, "오래된 쪽지")).id();
+        Long fresh = service.send(new MessageSendRequest(bob, "최근 쪽지")).id();
+        jdbc.update("UPDATE direct_messages SET created_at = ? WHERE id = ?",
+                LocalDateTime.now().minusDays(366), old);
+
+        int deleted = service.purgeExpired(365);
+
+        assertThat(deleted).isGreaterThanOrEqualTo(1);
+        assertThat(messages.findById(old)).isEmpty();
+        assertThat(messages.findById(fresh)).isPresent();
+    }
+
+    @Test
+    void 탈퇴하면_그_사람_쪽지함은_비고_상대도_지운_쪽지는_완전히_삭제된다() {
+        authenticate(alice);
+        Long kept = service.send(new MessageSendRequest(bob, "밥이 아직 안 지운 쪽지")).id();
+        Long both = service.send(new MessageSendRequest(bob, "밥도 지운 쪽지")).id();
+        authenticate(bob);
+        service.delete(both);
+
+        authenticate(alice);
+        userService.deleteMe();
+
+        assertThat(messages.findById(both)).isEmpty();
+        assertThat(messages.findById(kept)).isPresent();
+        authenticate(bob);
+        ConversationSummary summary = service.getConversations().get(0);
+        assertThat(summary.partner().deleted()).isTrue();
+        assertThat(service.getConversation(alice, null).canSend()).isFalse();
     }
 
     @Test

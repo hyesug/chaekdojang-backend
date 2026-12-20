@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
 /**
  * 사용자끼리 주고받는 쪽지.
  * 지우기는 보낸 사람·받은 사람이 각자 자기 쪽에서만 숨긴다(상대 쪽지함에는 남는다).
+ * 양쪽 모두 지우면 바로 완전히 삭제하고, 보낸 지 보관 기간(기본 1년)이 지나면 정기 작업이 완전히 삭제한다.
+ * (개인정보처리방침 '보관과 삭제'의 쪽지 항목과 맞춰야 한다)
  */
 @Entity
 @Table(name = "direct_messages", indexes = {
@@ -70,6 +72,10 @@ public class DirectMessage {
 
     public void markRead() {
         if (readAt == null) readAt = LocalDateTime.now();
+    }
+
+    public boolean isHiddenByBoth() {
+        return senderDeletedAt != null && receiverDeletedAt != null;
     }
 
     public void hideFor(Long userId) {

@@ -69,4 +69,38 @@ public interface DirectMessageRepository extends JpaRepository<DirectMessage, Lo
     int hideReceivedInConversation(@Param("userId") Long userId,
                                    @Param("partnerId") Long partnerId,
                                    @Param("now") LocalDateTime now);
+
+    /** 탈퇴: 그 사람이 보낸 쪽지를 그 사람 쪽에서 모두 숨긴다 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE DirectMessage m SET m.senderDeletedAt = :now
+            WHERE m.sender.id = :userId AND m.senderDeletedAt IS NULL
+            """)
+    int hideAllSentBy(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+    /** 탈퇴: 그 사람이 받은 쪽지를 그 사람 쪽에서 모두 숨기고 읽음 처리한다 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE DirectMessage m SET m.receiverDeletedAt = :now, m.readAt = COALESCE(m.readAt, :now)
+            WHERE m.receiver.id = :userId AND m.receiverDeletedAt IS NULL
+            """)
+    int hideAllReceivedBy(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+    /** 한 사람이 관련된 쪽지 중 양쪽 모두 지운 것을 완전히 삭제한다 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            DELETE FROM DirectMessage m
+            WHERE m.senderDeletedAt IS NOT NULL AND m.receiverDeletedAt IS NOT NULL
+              AND (m.sender.id = :userId OR m.receiver.id = :userId)
+            """)
+    int purgeHiddenByBothFor(@Param("userId") Long userId);
+
+    /** 정기 삭제: 양쪽 모두 지웠거나 보관 기간(cutoff 이전)이 지난 쪽지를 완전히 삭제한다 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            DELETE FROM DirectMessage m
+            WHERE (m.senderDeletedAt IS NOT NULL AND m.receiverDeletedAt IS NOT NULL)
+               OR m.createdAt < :cutoff
+            """)
+    int purgeExpired(@Param("cutoff") LocalDateTime cutoff);
 }
